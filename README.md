@@ -1,8 +1,8 @@
 # OpenCam SRT
 
-**Open-source smartphone camera streaming with remote control.**
+**Open-source smartphone camera streaming with remote control and multi-network resilience.**
 
-Turn ordinary smartphones into remotely controlled SRT cameras for live video production — without subscription fees, proprietary cloud services or per-device licensing.
+Turn ordinary smartphones into remotely controlled SRT cameras for live video production, with an independent SRTLA bonding option for unreliable networks — without subscription fees, proprietary cloud services or per-device licensing.
 
 > **Project status: Concept / Planning**
 >
@@ -27,10 +27,11 @@ It is intended to work with existing streaming infrastructure rather than replac
 - **No subscriptions:** No recurring licensing fees or per-device charges.
 - **Self-hosted:** No dependency on a proprietary cloud control service.
 - **Simple operation:** Suitable for volunteers and non-technical camera operators.
-- **Standard protocols:** SRT for media transport and standard web technologies for control.
+- **Standard protocols:** SRT for media transport, SRTLA for optional multi-network bonding, and standard web technologies for control.
 - **Hardware acceleration:** Use the smartphone's built-in video and audio encoders.
 - **Independent architecture:** Compatible with existing video production tools.
-- **Reliability first:** Prioritize stable streaming over unnecessary features.
+- **Reliability first:** Prioritize stable streaming, automatic recovery and observable health over unnecessary features.
+- **Modular architecture:** Basic SRT contribution, remote control and bonded transport can be developed and operated independently. Do not block a working SRT camera on SRTLA development.
 
 ## Architecture
 
@@ -41,14 +42,16 @@ The system consists of three independent elements.
 A native smartphone application providing:
 
 - Camera and microphone capture
-- H.264 hardware video encoding
+- H.264 hardware video encoding; evaluate H.265/HEVC on supporting devices
 - AAC audio encoding
 - SRT Caller output
+- Selectable SRTLA mode for simultaneous Wi-Fi and cellular contribution via a compatible receiver
 - Configurable resolution, frame rate and bitrate
 - Configurable SRT latency and stream ID
 - Start and stop controls
-- Connection status and basic statistics
-- Automatic reconnection after network interruptions
+- Connection status and streaming statistics (including per-link health in bonded mode), battery and thermal status
+- Automatic reconnection after network interruptions and adaptive bitrate under congestion
+- Consistent camera settings and a low-power/background operating mode, subject to Android limitations
 - Configuration import using QR codes
 - Secure connection to the remote-control server
 
@@ -65,7 +68,8 @@ A lightweight, self-hosted web application providing:
 - Remote start and stop
 - Remote bitrate configuration
 - Camera connection status
-- Basic device information, including battery level
+- Basic device information, including battery level and thermal status
+- Network and transport health, including active path status and bitrate where available
 - Management of SRT destination settings
 - Secure communication with registered devices
 
@@ -77,13 +81,13 @@ The mobile application initiates an outbound connection, allowing operation behi
 
 OpenCam SRT does not require a proprietary media server.
 
-Smartphones transmit SRT streams directly to compatible receivers.
+Smartphones transmit plain SRT streams directly to compatible receivers, or optionally use SRTLA over multiple network interfaces with an independently operated SRTLA receiver. The SRTLA receiver forwards ordinary SRT to MediaMTX or another compatible media receiver. It must not be a proprietary relay dependency.
 
 Recommended option: **MediaMTX**
 
 Other possible receivers include OBS Studio, vMix, FFmpeg and hardware systems with compatible SRT input.
 
-The media stream remains independent of the remote-control connection.
+The media stream remains independent of the remote-control connection. Venue Wi-Fi (including an independent uplink such as Starlink) and smartphone LTE/5G should be usable simultaneously in bonded mode. Plain SRT remains available without the bonding component.
 
 If the control server becomes unavailable, an already running stream should continue wherever the network connection permits.
 
@@ -95,7 +99,7 @@ If the control server becomes unavailable, an already running stream should cont
 4. Each operator scans a QR code to import the configuration.
 5. The smartphones connect to the central control server.
 6. The production operator verifies the devices and starts streaming remotely.
-7. SRT video streams are transmitted directly to the selected media receiver.
+7. Video streams are transmitted via plain SRT directly to the selected media receiver, or optionally through the SRTLA receiver for bonded transport.
 8. During the event, the operator can monitor the devices and adjust essential streaming parameters.
 
 No proprietary cloud account is required.
@@ -108,7 +112,9 @@ No proprietary cloud account is required.
 | Video encoding | Android MediaCodec |
 | Audio capture | Android AudioRecord |
 | Audio encoding | Android MediaCodec |
-| SRT transport | Haivision libsrt |
+| SRT transport | Haivision libsrt or a suitable verified open-source Android library |
+| Bonded transport | SRTLA; evaluate existing sender and receiver implementations |
+| Camera/encoder libraries to evaluate | StreamPack, RootEncoder and existing open-source implementations |
 | Media container | MPEG-TS |
 | Remote control | HTTPS / WebSocket |
 | Media server | MediaMTX or compatible receiver |
@@ -116,47 +122,65 @@ No proprietary cloud account is required.
 
 The project will prioritize existing open-source libraries and operating-system capabilities.
 
-The proposed technology stack may change following prototype evaluation.
+The proposed technology stack may change following prototype evaluation. Review existing implementations and dependency licenses before choosing a library, fork or independent implementation. See [Android streaming alternatives and SRTLA bonding](docs/ANDROID_STREAMING_ALTERNATIVES.md) for the comparison, candidate projects and field-test plan.
 
 ## Development Roadmap
 
+The following phases describe goals, not fixed implementation choices or release promises. IRL Pro is the existing field baseline; use Larix as a professional feature benchmark, not a required paid service. The goal is a simple, maintainable and subscription-free camera contribution system. Work on bonded transport can proceed independently of the plain-SRT camera and control work.
+
 ### Phase 1 — Basic SRT Camera
 
-- [ ] Native Android application
-- [ ] Camera and microphone capture
-- [ ] H.264 / AAC encoding
-- [ ] SRT Caller transmission
-- [ ] Manual configuration
-- [ ] Start and stop controls
-- [ ] Streaming status display
+- [ ] Evaluate existing Android capture/encoder and SRT libraries, including license and dependency compatibility
+- [ ] Native Android application with camera and microphone capture
+- [ ] Hardware H.264 / AAC encoding; assess H.265 / HEVC support on target devices
+- [ ] SRT Caller transmission directly to self-hosted MediaMTX or compatible receiver
+- [ ] Configurable resolution, frame rate, bitrate, SRT latency and stream ID
+- [ ] Manual configuration, start/stop controls and visible streaming state
+- [ ] Automatic reconnection after network interruptions and reliable foreground/background operation within Android constraints
+- [ ] Document interoperability and test basic streaming on representative Android devices
 
-### Phase 2 — Remote Control
+### Phase 2 — Remote Control and Device Health
 
-- [ ] Self-hosted control server
-- [ ] Browser-based device overview
-- [ ] Secure device registration
-- [ ] QR-code configuration
-- [ ] Remote stream start and stop
-- [ ] Remote bitrate adjustment
-- [ ] Basic connection and device statistics
+- [ ] Self-hosted control server and browser-based device overview
+- [ ] Secure device registration and QR-code configuration
+- [ ] Device-initiated control connection (HTTPS / WebSocket) suitable for typical mobile NAT
+- [ ] Remote stream start/stop, configuration and observed state feedback
+- [ ] Telemetry for transport state, bitrate, battery, thermal status and useful connection diagnostics
+- [ ] Recovery and state reconciliation after control-channel interruption; running media must not depend on control availability
+- [ ] Repeatable camera configuration for unattended fixed cameras
 
-### Phase 3 — Reliability
+### Phase 3 — Network Resilience and SRTLA Bonding
 
-- [ ] Automatic SRT reconnection
-- [ ] Recovery from control-channel interruptions
-- [ ] Extended streaming tests
-- [ ] Testing across different Android devices
-- [ ] Improved error reporting
-- [ ] Production-oriented stability improvements
+- [ ] Evaluate IRL Pro and open-source candidates (particularly LifeStreamer, Brix and Bond Bunny) including their actual transport behavior
+- [ ] Evaluate integrated versus modular SRTLA sender architecture and self-hosted SRTLA receiver alternatives
+- [ ] Support simultaneous Wi-Fi and cellular network paths for one video stream, without a commercial relay or per-device subscription
+- [ ] Detect degraded or missing paths and automatically recover when they return
+- [ ] Adaptive bitrate appropriate for end-to-end available capacity; verify interaction with bonding
+- [ ] Per-path network health, upload statistics and useful diagnostics
+- [ ] Keep direct plain SRT as an independent selectable mode; do not make phases 1–2 depend on SRTLA availability
+- [ ] Verify interoperability with the selected receiver and existing media infrastructure
 
-### Phase 4 — Optional Enhancements
+### Phase 4 — Production Readiness
 
-- [ ] Remote zoom and camera selection
-- [ ] Remote exposure settings
+- [ ] Extended streaming tests on representative Android devices, including background/locked-display behavior, battery and thermal constraints
+- [ ] Repeatable comparisons against IRL Pro using identical camera and network settings
+- [ ] Network failure and recovery tests (Wi-Fi, cellular, both paths, constrained bandwidth)
+- [ ] End-to-end remote operation with minimal field assistance, control-channel outage handling and clear fault reporting
+- [ ] Repeatable lens/focus/exposure settings; assess H.265/HEVC, local timing metadata and inter-camera synchronization needs for multi-camera sports production
+- [ ] Measure actual video interruptions, reconnect times, bitrate, thermals and timing error; define acceptance thresholds from production requirements
+- [ ] Document deployment, configuration and operational recovery for multiple smartphones
+
+### Phase 5 — Optional Enhancements
+
+- [ ] Remote zoom and expanded camera/lens/exposure control
 - [ ] Local recording
-- [ ] H.265 / HEVC support
+- [ ] Additional network paths (Ethernet, additional relay phones via an appropriate mechanism), where justified by production requirements
+- [ ] Additional transport protocols (e.g. RIST), if justified
+- [ ] More advanced synchronization metadata and downstream integration, based on measured needs
 - [ ] iOS application
 - [ ] Integration with external production systems
+
+See the [technical research and evaluation plan](docs/ANDROID_STREAMING_ALTERNATIVES.md) for source references and proposed validation scenarios.
 
 ## Non-Goals
 
@@ -170,10 +194,10 @@ The initial project will not include:
 - A commercial cloud platform
 - Subscription management
 - Built-in video distribution or CDN services
-- Advanced multi-network bonding
+- Arbitrary multi-device relay meshes or advanced bonding modes beyond the initial Wi-Fi + cellular use case (unless justified later)
 - A separate video-preview infrastructure
 
-Existing tools such as MediaMTX, OBS Studio, vMix and FFmpeg already provide many of these capabilities.
+Existing tools such as MediaMTX, OBS Studio, vMix and FFmpeg already provide many production capabilities. SRTLA bonding for reliable camera contribution is an explicit development goal, not a non-goal; the simplest useful Wi-Fi + cellular mode takes priority.
 
 ## Security
 
@@ -225,8 +249,8 @@ Particular areas of interest include:
 
 - Android camera and encoder compatibility
 - SRT streaming reliability
-- Mobile network performance
-- Secure remote device control
+- Mobile network performance, SRTLA interoperability and link recovery
+- Secure remote device control and device health monitoring
 - Simple user experience for non-technical operators
 
 Contribution guidelines will be added as development progresses.
